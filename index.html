@@ -1690,77 +1690,94 @@
         }
 
         // Handle form submission
-        async function submitOrder(event) {
-            event.preventDefault();
-            const name = document.getElementById('orderName').value.trim();
-            const phone = document.getElementById('orderPhone').value.trim();
-            const address = document.getElementById('orderAddress').value.trim();
+async function submitOrder(event) {
+    event.preventDefault();
+    const name = document.getElementById('orderName').value.trim();
+    const phone = document.getElementById('orderPhone').value.trim();
+    const address = document.getElementById('orderAddress').value.trim();
 
-            // Validation (same rules as before)
-            if (name.length < 2) {
-                showToast('Invalid Name', 'Please enter at least 2 characters');
-                return;
-            }
-            if (!/^[0-9]{10}$/.test(phone)) {
-                showToast('Invalid Phone', 'Please enter a valid 10-digit number');
-                return;
-            }
-            if (address.length < 3) {
-                showToast('Invalid Address', 'Please enter a valid address or type "pickup"');
-                return;
-            }
+    if (name.length < 2) {
+        showToast('Invalid Name', 'Please enter at least 2 characters');
+        return;
+    }
+    if (!/^[0-9]{10}$/.test(phone)) {
+        showToast('Invalid Phone', 'Please enter a valid 10-digit number');
+        return;
+    }
+    if (address.length < 3) {
+        showToast('Invalid Address', 'Please enter a valid address or type "pickup"');
+        return;
+    }
 
-            const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    const totalQty = cart.reduce((s, i) => s + i.qty, 0);
 
-            // Save to Supabase
-            const { data, error } = await supabaseClient
-                .from('orders')
-                .insert({
-                    customer_name: name,
-                    phone: phone,
-                    address: address,
-                    items: cart,
-                    total: total,
-                    status: 'pending'
-                })
-                .select()
-                .single();
+    // Save to Supabase
+    const { data, error } = await supabaseClient
+        .from('orders')
+        .insert({
+            customer_name: name,
+            phone: phone,
+            address: address,
+            items: cart,
+            total: total,
+            status: 'pending'
+        })
+        .select()
+        .single();
 
-            if (error) {
-                console.error('Order save failed:', error);
-                showToast('Warning', 'Order could not be saved, but WhatsApp will still open.');
-            } else {
-                showToast('Order recorded!', 'Saved successfully');
-            }
+    if (error) {
+        console.error('Order save failed:', error);
+        showToast('Warning', 'Order could not be saved, opening WhatsApp...');
+    } else {
+        showToast('Order recorded!', 'Saved successfully');
+    }
 
-            // Build WhatsApp message (same as before)
-            // let message = "🌟 *Order from Nakshatra Pickles & Home Foods* 🌟\n\n";
-            // message += `*Customer:* ${name}\n`;
-            // message += `*Phone:* ${phone}\n`;
-            // message += `*Address:* ${address}\n\n`;
-            // message += "Hello! I would like to place an order:\n\n";
+    const orderNum = data?.order_number || 'New Order';
+    const orderDate = new Date().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+    });
 
-            // cart.forEach((item, idx) => {
-            //     const itemTotal = item.price * item.qty;
-            //     message += `${idx + 1}. *${item.name}*\n`;
-            //     message += `   Size: ${item.size} | Qty: ${item.qty} | ₹${itemTotal}\n\n`;
-            // });
+    // Build Neat WhatsApp Receipt
+    let message = `*NAKSHATRA PICKLES & HOME FOODS*\n`;
+    message += `_Pure • Homestyle • Authentic Taste_\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `*Order ID:* #${orderNum}\n`;
+    message += `*Date:* ${orderDate}\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-            // message += `*Total Items: ${cart.reduce((s, i) => s + i.qty, 0)}*\n`;
-            // message += `*Estimated Total: ₹${total}*\n\n`;
-            // message += "Please confirm availability and share payment details.\nThank you! 🙏";
+    message += `*CUSTOMER DETAILS*\n`;
+    message += `• *Name:* ${name}\n`;
+    message += `• *Phone:* ${phone}\n`;
+    message += `• *Address:* ${address}\n\n`;
 
-            // const encoded = encodeURIComponent(message);
-            // window.open(`https://wa.me/916281010755?text=${encoded}`, '_blank');
-            showSuccessModal(data.order_number);
+    message += `*ORDER ITEMS*\n`;
+    cart.forEach((item, idx) => {
+        const itemTotal = item.price * item.qty;
+        message += `${idx + 1}. *${item.name}* (${item.size})\n`;
+        message += `    ${item.qty} × ₹${item.price}  =  *₹${itemTotal}*\n`;
+    });
 
-            // Close modal and clear cart
-            closeOrderModal();
-            cart = [];
-            saveCart();
-            updateCartUI();
-            renderProducts();
-        }
+    message += `\n━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `*Total Items:* ${totalQty}\n`;
+    message += `*Grand Total:* *₹${total}*\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
+    message += `_Please confirm availability and share payment details. Thank you!_`;
+
+    // Open WhatsApp
+    const encoded = encodeURIComponent(message);
+    window.open(`https://wa.me/916281010755?text=${encoded}`, '_blank');
+
+    // Show confirmation modal & reset cart
+    showSuccessModal(orderNum);
+    closeOrderModal();
+    cart = [];
+    saveCart();
+    updateCartUI();
+    renderProducts();
+}
         // ===== FLOATING BASKET =====
         function updateFloatingBasket() {
             const floatingBtn = document.getElementById('floatingBasket');
