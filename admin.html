@@ -1739,50 +1739,79 @@
         }
 
         // ===== WHATSAPP MESSAGING =====
-        function sendWhatsAppToCustomer(orderId) {
-            const order = allOrders.find(o => o.id === orderId);
-            if (!order) return;
+// ===== WHATSAPP MESSAGING =====
+function sendWhatsAppToCustomer(orderId) {
+    const order = allOrders.find(o => o.id === orderId);
+    if (!order) return;
 
-            let message = `Hello ${order.customer_name}!`;
-            message += `Thank you for your order from *Nakshatra Pickles & Home Foods*!`;
-            message += `*Order Details:*\\n`;
-            message += `Order #: ${order.order_number || order.id.slice(0, 8)}\\n`;
-            message += `Status: ${order.status.toUpperCase()}\\n`;
-            message += `Total: ₹${order.total}\\n\\n`;
+    const orderNum = order.order_number || order.id.slice(0, 8);
+    const items = Array.isArray(order.items) ? order.items : [];
 
-            if (order.status === 'pending') {
-                message += `We have received your order and will confirm it shortly. Please let us know if you have any questions! 😊`;
-            }
-            else if (order.status === 'confirmed') {
+    // Ensure Indian country code (91) is present on 10-digit numbers
+    const cleanPhone = String(order.phone || '').replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
 
-                message += `Your order has been confirmed.\n\n`;
+    // Direct image URL for WhatsApp preview
+    const QR_IMAGE_URL = 'https://drive.google.com/thumbnail?id=172BigmLJhmng7jp4sgSJ-cUMQvls275q&sz=w1000';
 
-                message += `Order Number : ${order.order_number}\n`;
+    // Format itemized list
+    const itemsList = items.length > 0
+        ? items.map((item, idx) =>
+            `${idx + 1}. *${item.name}* (${item.size})\n    ${item.qty} × ₹${item.price}  =  *₹${item.price * item.qty}*`
+          ).join('\n')
+        : '_Items recorded in store system_';
 
-                message += `Amount : ₹${order.total}\n\n`;
+    // Status-specific message block
+    const statusMessages = {
+        pending:
+            `We have received your order and will verify availability shortly. Please let us know if you have any questions!`,
+        confirmed:
+            `Your order has been *confirmed*! ✅\n\n` +
+            `Please complete the payment of *₹${order.total}* using our QR Code:\n` +
+            `${QR_IMAGE_URL}\n\n` +
+            `After payment, kindly share the payment screenshot in this chat.\n` +
+            `Once verified, we will begin preparing your fresh batch.`,
+        processing:
+            `Great news! We have started preparing your fresh homemade order in our kitchen. 👩‍🍳`,
+        ready:
+            `Your order is *packed and ready*! 📦\n` +
+            `You may collect it from our store or reply with your preferred delivery timing.`,
+        shipped:
+            `Your order is *out for delivery*! 🚚\n` +
+            `It will reach your address shortly.`,
+        delivered:
+            `Your order has been *delivered*! 🎉\n` +
+            `We hope you enjoy our homemade delicacies. Do share your feedback with us!`,
+        cancelled:
+            `Your order *#${orderNum}* has been *cancelled*.\n` +
+            `If this was unintentional or you would like to reorder, please reply here.`
+    };
 
-                message += `Please complete the payment using our UPI / QR Code.\n\n`;
+    const statusNote = statusMessages[order.status] || `Your order status is now *${order.status.toUpperCase()}*.`;
 
-                message += `After payment, kindly send us the payment screenshot on this WhatsApp chat.\n\n`;
+    // Build Neat Receipt Message
+    let message = `Hello *${order.customer_name}*! 🙏\n`;
+    message += `Thank you for ordering from *Nakshatra Pickles & Home Foods*.\n\n`;
 
-                message += `Once we verify the payment, we will begin preparing your order.\n\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `*Order ID:* #${orderNum}\n`;
+    message += `*Status:* *${order.status.toUpperCase()}*\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-                message += `Thank you for choosing Nakshatra Pickles`;
+    message += `*ORDER SUMMARY*\n`;
+    message += `${itemsList}\n\n`;
+    message += `*Total Amount:* *₹${order.total}*\n`;
+    message += `*Delivery:* ${order.address || 'Store Pickup'}\n\n`;
 
-            }
-            else if (order.status === 'ready') {
-                message += `Your order is ready! Please collect it or let us know your preferred delivery time.`;
-            } else if (order.status === 'delivered') {
-                message += `Your order has been delivered! We hope you enjoy our homemade delicacies.`;
-            }
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `${statusNote}\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-            message += `For any queries, reply here or call us at +91 62810 10755.\\n`;
-            message += `Thank you for choosing Nakshatra! 🙏`;
+    message += `_For any queries, reply here or call +91 62810 10755._`;
 
-            const encoded = encodeURIComponent(message);
-            window.open(`https://wa.me/${order.phone}?text=${encoded}`, '_blank');
-        }
-
+    const encoded = encodeURIComponent(message);
+    window.open(`https://wa.me/${waPhone}?text=${encoded}`, '_blank');
+}
         // ===== EXPORT ORDERS =====
         function exportOrders() {
             const search = document.getElementById('orderSearch').value.toLowerCase();
