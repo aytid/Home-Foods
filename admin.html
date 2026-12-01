@@ -1738,77 +1738,86 @@
             updateStats();
         }
 
-        async function sendWhatsAppToCustomer(orderId) {
+        // ===== WHATSAPP MESSAGING =====
+async function sendWhatsAppToCustomer(orderId) {
     const order = allOrders.find(o => o.id === orderId);
     if (!order) return;
 
     const orderNum = order.order_number || order.id.slice(0, 8);
     const items = Array.isArray(order.items) ? order.items : [];
+
+    // Ensure Indian country code (91) is present on 10-digit numbers
     const cleanPhone = String(order.phone || '').replace(/\D/g, '');
     const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
 
     const QR_IMAGE_URL = 'https://lstmvrrqfrlyxcdboybt.supabase.co/storage/v1/object/public/product-images/Screenshot%202026-12-01%20at%2010.51.12%20PM.png';
 
+    // Format itemized list
     const itemsList = items.length > 0
         ? items.map((item, idx) =>
             `${idx + 1}. *${item.name}* (${item.size})\n    ${item.qty} × ₹${item.price}  =  *₹${item.price * item.qty}*`
           ).join('\n')
         : '_Items recorded in store system_';
 
+    // Status-specific message block
     const statusMessages = {
-        pending: `We have received your order and will verify availability shortly.`,
+        pending:
+            `We have received your order and will verify availability shortly. Please let us know if you have any questions!`,
         confirmed:
             `Your order has been *confirmed*! ✅\n\n` +
-            `Please scan the attached QR Code to pay *₹${order.total}* and share the payment screenshot in this chat.\n\n` +
+            `Please complete the payment of *₹${order.total}* using our QR Code:\n` +
+            `${QR_IMAGE_URL}\n\n` +
+            `After payment, kindly share the payment screenshot in this chat.\n` +
             `Once verified, we will begin preparing your fresh batch.`,
-        processing: `We have started preparing your fresh homemade order in our kitchen. 👩‍🍳`,
-        ready: `Your order is *packed and ready*! 📦 Please collect it or reply with delivery timing.`,
-        shipped: `Your order is *out for delivery*! 🚚 It will reach you shortly.`,
-        delivered: `Your order has been *delivered*! 🎉 Thank you for ordering from us!`,
-        cancelled: `Your order *#${orderNum}* has been *cancelled*. Reply here if you need help.`
+        processing:
+            `Great news! We have started preparing your fresh homemade order in our kitchen. 👩‍🍳`,
+        ready:
+            `Your order is *packed and ready*! 📦\n` +
+            `You may collect it from our store or reply with your preferred delivery timing.`,
+        shipped:
+            `Your order is *out for delivery*! 🚚\n` +
+            `It will reach your address shortly.`,
+        delivered:
+            `Your order has been *delivered*! 🎉\n` +
+            `We hope you enjoy our homemade delicacies. Do share your feedback with us!`,
+        cancelled:
+            `Your order *#${orderNum}* has been *cancelled*.\n` +
+            `If this was unintentional or you would like to reorder, please reply here.`
     };
 
-    const statusNote = statusMessages[order.status] || `Status: *${order.status.toUpperCase()}*`;
+    const statusNote = statusMessages[order.status] || `Your order status is now *${order.status.toUpperCase()}*.`;
 
+    // Build Neat Receipt Message
     let message = `Hello *${order.customer_name}*! 🙏\n`;
     message += `Thank you for ordering from *Nakshatra Pickles & Home Foods*.\n\n`;
+
     message += `━━━━━━━━━━━━━━━━━━━━\n`;
     message += `*Order ID:* #${orderNum}\n`;
     message += `*Status:* *${order.status.toUpperCase()}*\n`;
     message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
-    message += `*ORDER SUMMARY*\n${itemsList}\n\n`;
+
+    message += `*ORDER SUMMARY*\n`;
+    message += `${itemsList}\n\n`;
     message += `*Total Amount:* *₹${order.total}*\n`;
     message += `*Delivery:* ${order.address || 'Store Pickup'}\n\n`;
-    message += `━━━━━━━━━━━━━━━━━━━━\n${statusNote}\n━━━━━━━━━━━━━━━━━━━━`;
 
-    // 1. On Mobile (Android/iOS): Share actual QR image + caption directly to WhatsApp
-    if (order.status === 'confirmed' && navigator.canShare) {
-        try {
-            const response = await fetch(QR_IMAGE_URL);
-            const blob = await response.blob();
-            const file = new File([blob], 'Nakshatra-Payment-QR.png', { type: 'image/png' });
+    message += `━━━━━━━━━━━━━━━━━━━━\n`;
+    message += `${statusNote}\n`;
+    message += `━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-            if (navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    files: [file],
-                    text: message
-                });
-                return;
-            }
-        } catch (err) {
-            console.warn('Native file share cancelled or unsupported, falling back:', err);
-        }
-    }
+    message += `_For any queries, reply here or call +91 62810 10755._`;
 
-    // 2. On Desktop (macOS/Windows): Copy QR image to clipboard + open WhatsApp Web/App
+    // Copy QR image to clipboard for confirmed orders so you can paste it directly in WhatsApp
     if (order.status === 'confirmed') {
         try {
             const response = await fetch(QR_IMAGE_URL);
             const blob = await response.blob();
-            await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
-            showToast('QR Image Copied!', 'Press Cmd+V / Ctrl+V in WhatsApp to attach the QR image');
+            await navigator.clipboard.write([
+                new ClipboardItem({ [blob.type]: blob })
+            ]);
+            showToast('QR Copied!', 'Paste (Ctrl+V / Cmd+V) in WhatsApp to attach the QR image');
         } catch (err) {
-            console.warn('Clipboard copy failed:', err);
+            console.warn('Clipboard copy skipped:', err);
         }
     }
 
