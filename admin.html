@@ -2018,24 +2018,23 @@ async function sendWhatsAppToCustomer(orderId) {
             if (entries.length === 0) entries.push(['', '']);
             container.innerHTML = entries.map(([size, price]) => priceRowHtml(size, price)).join('');
         }
-
         function priceRowHtml(size = '', price = '') {
-            return `
-        <div class="flex items-center gap-2 price-row">
-            <input type="text" placeholder="e.g. 250g" value="${size}"
-                class="price-size-input flex-1 px-3 py-2 rounded-lg border border-nakshatra-gold/20 bg-nakshatra-cream/30 text-sm outline-none focus:border-nakshatra-maroon">
-            <div class="relative w-32">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-nakshatra-dark/40 text-sm">₹</span>
-                <input type="number" placeholder="0" value="${price}" min="0"
-                    class="price-amount-input w-full pl-7 pr-3 py-2 rounded-lg border border-nakshatra-gold/20 bg-nakshatra-cream/30 text-sm outline-none focus:border-nakshatra-maroon">
+    return `
+        <div class="flex items-center gap-2 price-row w-full">
+            <input type="text" placeholder="Size (e.g. 250g)" value="${size}"
+                class="price-size-input flex-1 min-w-0 px-3 py-2 rounded-lg border border-nakshatra-gold/20 bg-nakshatra-cream/30 text-sm outline-none focus:border-nakshatra-maroon">
+            <div class="relative w-24 sm:w-32 shrink-0">
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-nakshatra-dark/40 text-sm">₹</span>
+                <input type="number" placeholder="Price" value="${price}" min="0"
+                    class="price-amount-input w-full pl-6 pr-2 py-2 rounded-lg border border-nakshatra-gold/20 bg-nakshatra-cream/30 text-sm outline-none focus:border-nakshatra-maroon">
             </div>
             <button type="button" onclick="removePriceRow(this)"
-                class="p-2 text-nakshatra-dark/30 hover:text-status-cancelled transition-colors" title="Remove">
+                class="shrink-0 p-2 text-nakshatra-dark/30 hover:text-status-cancelled transition-colors" title="Remove">
                 <i class="fas fa-times-circle"></i>
             </button>
         </div>
     `;
-        }
+}
 
         function addPriceRow() {
             document.getElementById('prodPriceRows').insertAdjacentHTML('beforeend', priceRowHtml());
